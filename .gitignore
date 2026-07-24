@@ -1,0 +1,15 @@
+# IntelliJ
+.idea/
+*.iml
+
+# Build folders
+out/
+target/
+dist/
+node_modules/
+
+# Logs
+*.log
+
+# Environment
+.env
