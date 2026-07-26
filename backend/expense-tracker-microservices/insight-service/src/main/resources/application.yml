@@ -63,7 +63,7 @@ management:
 app:
   ai:
     gemini:
-      api-key: ${GEMINI_API_KEY:}
+      api-key: ${GEMINI_API_KEYS:}
       base-url: https://generativelanguage.googleapis.com/v1beta/models
       model: gemini-3.5-flash
       insights-cache-validity-hours: 24
