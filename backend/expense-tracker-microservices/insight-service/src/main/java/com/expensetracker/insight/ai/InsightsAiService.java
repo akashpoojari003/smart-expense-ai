@@ -96,6 +96,7 @@ public class InsightsAiService {
 
             Other rules for tips:
             - Specific and actionable, not generic advice.
+            - Use ₹ (rupee symbol) not Dollar symbol for showing expense in recommendation.
             - Reference actual numbers or category names from the data only where it fits within the word limit.
             - Do not moralize, lecture, or use alarming language - keep the tone practical and encouraging.
             - If spending looks reasonable or improved, it's fine for a tip to be positive reinforcement
