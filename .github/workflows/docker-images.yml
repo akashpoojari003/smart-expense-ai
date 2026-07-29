@@ -1,0 +1,162 @@
+name: Build & Release Services
+
+on:
+  push:
+    branches:
+      - master
+
+  pull_request:
+    branches:
+      - master
+    types:
+      - closed
+
+env:
+  REGISTRY: diptishegar/expense-tracker
+  BASE_PATH: backend/expense-tracker-microservices
+  FRONTEND_PATH: frontend/expense-tracker-frontend
+
+jobs:
+
+  # Decide whether we should run this workflow
+  prepare:
+    runs-on: ubuntu-latest
+
+    if: |
+      (github.event_name == 'push' &&
+       contains(github.event.head_commit.message, '[build]'))
+      ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.merged == true &&
+       contains(github.event.pull_request.labels.*.name, 'build'))
+
+    outputs:
+      matrix: ${{ steps.detect.outputs.matrix }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Determine commit range
+      - name: Determine diff range
+        id: range
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            echo "BASE=${{ github.event.before }}" >> $GITHUB_OUTPUT
+            echo "HEAD=${{ github.sha }}" >> $GITHUB_OUTPUT
+          else
+            echo "BASE=${{ github.event.pull_request.base.sha }}" >> $GITHUB_OUTPUT
+            echo "HEAD=${{ github.event.pull_request.merge_commit_sha }}" >> $GITHUB_OUTPUT
+          fi
+
+   
+      # Detect changed services
+      - name: Detect changed services
+        id: detect
+        run: |
+
+          SERVICES=(
+            api-gateway
+            auth-service
+            eureka-server
+            expense-service
+            insight-service
+          )
+
+          JSON='{"include":['
+          FIRST=true
+
+          for svc in "${SERVICES[@]}"; do
+
+            if git diff --name-only \
+              "${{ steps.range.outputs.BASE }}" \
+              "${{ steps.range.outputs.HEAD }}" \
+              | grep -q "^backend/expense-tracker-microservices/$svc/"
+            then
+
+              if [ "$FIRST" = false ]; then
+                JSON+=","
+              fi
+
+              JSON+='{"service":"'"$svc"'","context":"backend/expense-tracker-microservices/'"$svc"'"}'
+
+              FIRST=false
+            fi
+
+          done
+
+          if git diff --name-only \
+            "${{ steps.range.outputs.BASE }}" \
+            "${{ steps.range.outputs.HEAD }}" \
+            | grep -q "^frontend/expense-tracker-frontend/"
+          then
+
+            if [ "$FIRST" = false ]; then
+              JSON+=","
+            fi
+
+            JSON+='{"service":"frontend","context":"frontend/expense-tracker-frontend"}'
+          fi
+
+          JSON+="]}"
+
+          echo "$JSON"
+
+          echo "matrix=$JSON" >> $GITHUB_OUTPUT
+
+  # Build only updated services
+  build:
+    needs: prepare
+
+    if: ${{ fromJson(needs.prepare.outputs.matrix).include[0] != null }}
+
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.prepare.outputs.matrix) }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Login to Docker Hub
+        run: |
+          echo "${{ secrets.DOCKER_PASSWORD }}" \
+          | docker login \
+              -u "${{ secrets.DOCKER_USERNAME }}" \
+              --password-stdin
+
+      - name: Build Docker Image
+        run: |
+          docker build \
+            -f "${{ matrix.context }}/Dockerfile" \
+            -t "${{ env.REGISTRY }}:${{ matrix.service }}" \
+            "${{ matrix.context }}"
+
+      - name: Push Docker Image
+        run: |
+          docker push "${{ env.REGISTRY }}:${{ matrix.service }}"
+      - name: Backup current image
+        run: |
+          docker pull $REGISTRY:${{ matrix.service }} || true
+
+          if docker image inspect $REGISTRY:${{ matrix.service }} >/dev/null 2>&1; then
+            docker tag \
+              $REGISTRY:${{ matrix.service }} \
+              $REGISTRY:${{ matrix.service }}_old
+
+            docker push \
+              $REGISTRY:${{ matrix.service }}_old
+          fi
+
+      - name: Build new image
+        run: |
+          docker build \
+            -f "${{ matrix.context }}/Dockerfile" \
+            -t "$REGISTRY:${{ matrix.service }}" \
+            "${{ matrix.context }}"
+
+      - name: Push new image
+        run: |
+          docker push "$REGISTRY:${{ matrix.service }}"
