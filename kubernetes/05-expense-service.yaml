@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: expense-service
+  namespace: expense-tracker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: expense-service
+  template:
+    metadata:
+      labels:
+        app: expense-service
+    spec:
+      containers:
+        - name: expense-service
+          image: diptishegar/expense-tracker:expense-service
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8082
+          env:
+            - name: SPRING_DATASOURCE_URL
+              valueFrom:
+                secretKeyRef: { name: expense-tracker-secrets, key: EXPENSE_DB_URL }
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                secretKeyRef: { name: expense-tracker-secrets, key: postgres-user }
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: expense-tracker-secrets, key: postgres-password }
+            - name: SPRING_DATA_REDIS_HOST
+              valueFrom:
+                secretKeyRef: { name: expense-tracker-secrets, key: REDIS_HOST }
+            - name: SPRING_DATA_REDIS_PORT
+              valueFrom:
+                secretKeyRef: { name: expense-tracker-secrets, key: REDIS_PORT }
+            - name: GEMINI_API_KEY
+              valueFrom:
+                secretKeyRef: { name: expense-tracker-secrets, key: gemini-api-key }
+            - name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE
+              valueFrom:
+                configMapKeyRef: { name: expense-tracker-config, key: EUREKA_URL }
+
+          resources:
+            requests: { cpu: "250m", memory: "384Mi" }
+            limits: { cpu: "500m", memory: "512Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: expense-service
+  namespace: expense-tracker
+spec:
+  selector:
+    app: expense-service
+  ports:
+    - port: 8082
+      targetPort: 8082

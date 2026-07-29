@@ -12,7 +12,7 @@ spring:
             allowedOriginPatterns:
               # Vite dev server. Add your deployed frontend origin(s) here too, e.g. via
               # a CORS_ALLOWED_ORIGINS env var if this needs to vary per environment.
-              - "http://localhost:5173"
+              - "http://localhost:5173,http://localhost:80,http://localhost"
             allowedMethods:
               - GET
               - POST

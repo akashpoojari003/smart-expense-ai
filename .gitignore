@@ -13,3 +13,6 @@ node_modules/
 
 # Environment
 .env
+
+#Kubernetes
+kubernetes/01-secrets.yaml
