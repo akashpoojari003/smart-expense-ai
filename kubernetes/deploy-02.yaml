@@ -1,0 +1,263 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth-service
+  namespace: expense-tracker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: auth-service
+  template:
+    metadata:
+      labels:
+        app: auth-service
+    spec:
+      nodeSelector:
+        role: app
+      containers:
+        - name: auth-service
+          image: diptishegar/expense-tracker:auth-service
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8081
+          env:
+            - name: SPRING_DATASOURCE_URL
+              valueFrom:
+                secretKeyRef: { name: expense-tracker-secrets, key: AUTH_DB_URL }
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                secretKeyRef: { name: expense-tracker-secrets, key: postgres-user }
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: expense-tracker-secrets, key: postgres-password }
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef: { name: expense-tracker-secrets, key: jwt-secret }
+            - name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE
+              valueFrom:
+                configMapKeyRef: { name: expense-tracker-config, key: EUREKA_URL }
+          resources:
+            requests: { cpu: "200m", memory: "384Mi" }
+            limits: { cpu: "500m", memory: "512Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-service
+  namespace: expense-tracker
+spec:
+  selector:
+    app: auth-service
+  ports:
+    - port: 8081
+      targetPort: 8081
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: expense-service
+  namespace: expense-tracker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: expense-service
+  template:
+    metadata:
+      labels:
+        app: expense-service
+    spec:
+      nodeSelector:
+        role: db
+      containers:
+        - name: expense-service
+          image: diptishegar/expense-tracker:expense-service
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8082
+          env:
+            - name: SPRING_DATASOURCE_URL
+              valueFrom:
+                secretKeyRef: { name: expense-tracker-secrets, key: EXPENSE_DB_URL }
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                secretKeyRef: { name: expense-tracker-secrets, key: postgres-user }
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: expense-tracker-secrets, key: postgres-password }
+            - name: SPRING_DATA_REDIS_HOST
+              valueFrom:
+                secretKeyRef: { name: expense-tracker-secrets, key: REDIS_HOST }
+            - name: SPRING_DATA_REDIS_PORT
+              valueFrom:
+                secretKeyRef: { name: expense-tracker-secrets, key: REDIS_PORT }
+            - name: GEMINI_API_KEY
+              valueFrom:
+                secretKeyRef: { name: expense-tracker-secrets, key: gemini-api-key }
+            - name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE
+              valueFrom:
+                configMapKeyRef: { name: expense-tracker-config, key: EUREKA_URL }
+          resources:
+            requests: { cpu: "250m", memory: "384Mi" }
+            limits: { cpu: "500m", memory: "512Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: expense-service
+  namespace: expense-tracker
+spec:
+  selector:
+    app: expense-service
+  ports:
+    - port: 8082
+      targetPort: 8082
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: insight-service
+  namespace: expense-tracker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: insight-service
+  template:
+    metadata:
+      labels:
+        app: insight-service
+    spec:
+      nodeSelector:
+        role: db
+      containers:
+        - name: insight-service
+          image: diptishegar/expense-tracker:insight-service
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8083
+          env:
+            - name: SPRING_DATASOURCE_URL
+              valueFrom:
+                secretKeyRef: { name: expense-tracker-secrets, key: INSIGHT_DB_URL }
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                secretKeyRef: { name: expense-tracker-secrets, key: postgres-user }
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: expense-tracker-secrets, key: postgres-password }
+            - name: GEMINI_API_KEYS
+              valueFrom:
+                secretKeyRef: { name: expense-tracker-secrets, key: gemini-api-key }
+            - name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE
+              valueFrom:
+                configMapKeyRef: { name: expense-tracker-config, key: EUREKA_URL }
+          resources:
+            requests: { cpu: "250m", memory: "384Mi" }
+            limits: { cpu: "500m", memory: "512Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: insight-service
+  namespace: expense-tracker
+spec:
+  selector:
+    app: insight-service
+  ports:
+    - port: 8083
+      targetPort: 8083
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+  namespace: expense-tracker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api-gateway
+  template:
+    metadata:
+      labels:
+        app: api-gateway
+    spec:
+      nodeSelector:
+        role: app
+      containers:
+        - name: api-gateway
+          image: diptishegar/expense-tracker:api-gateway
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+          env:
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef: { name: expense-tracker-secrets, key: jwt-secret }
+            - name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE
+              valueFrom:
+                configMapKeyRef: { name: expense-tracker-config, key: EUREKA_URL }
+          resources:
+            requests: { cpu: "250m", memory: "384Mi" }
+            limits: { cpu: "500m", memory: "512Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-gateway
+  namespace: expense-tracker
+spec:
+  selector:
+    app: api-gateway
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: expense-tracker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      nodeSelector:
+        role: edge
+      tolerations:
+        - key: "node-role.kubernetes.io/control-plane"
+          operator: "Exists"
+          effect: "NoSchedule"
+      containers:
+        - name: frontend
+          image: diptishegar/expense-tracker:frontend
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 80
+          env:
+            - name: VITE_API_BASE_URL
+              value: "https://splurgetracker.ddnsking.com/api"
+
+          resources:
+            requests: { cpu: "50m", memory: "64Mi" }
+            limits: { cpu: "250m", memory: "128Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: expense-tracker
+spec:
+  selector:
+    app: frontend
+  ports:
+    - port: 80
+      targetPort: 80
