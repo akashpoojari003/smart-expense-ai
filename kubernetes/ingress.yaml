@@ -1,0 +1,47 @@
+# For Http
+
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: splurge-ingress
+  namespace: expense-tracker
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: splurgetracker.ddnsking.com
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend: {service: {name: api-gateway, port: {number: 8080}}}
+          - path: /
+            pathType: Prefix
+            backend: {service: {name: frontend, port: {number: 80}}}
+            
+
+# For Https
+
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: splurge-ingress
+  namespace: expense-tracker
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls.certresolver: le
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [splurgetracker.ddnsking.com]
+  rules:
+    - host: splurgetracker.ddnsking.com
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend: {service: {name: api-gateway, port: {number: 8080}}}
+          - path: /
+            pathType: Prefix
+            backend: {service: {name: frontend, port: {number: 80}}}
